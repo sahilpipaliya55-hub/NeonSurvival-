@@ -1,3 +1,4 @@
+
 name: Build Android APK
 
 on:
@@ -14,6 +15,18 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Extract Android project ZIP
+        run: |
+          mkdir -p android-project
+          unzip -q NeonSurvivorPhoneBuild.zip -d android-project
+          SETTINGS_FILE="$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Gradle settings file not found"
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -24,11 +37,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NeonSurvival-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
